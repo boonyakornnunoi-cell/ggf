@@ -2,11 +2,11 @@
 <html>
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Termux Survival</title>
+    <title>Jump Master</title>
     <style>
-        body { margin: 0; overflow: hidden; background: #111; font-family: sans-serif; }
-        canvas { display: block; background: #222; }
-        #ui { position: absolute; top: 10px; left: 10px; color: white; font-size: 20px; pointer-events: none; }
+        body { margin: 0; overflow: hidden; background: #87CEEB; font-family: sans-serif; }
+        canvas { display: block; background: #eee; border-bottom: 5px solid #555; }
+        #ui { position: absolute; top: 10px; left: 10px; color: #333; font-size: 24px; font-weight: bold; }
     </style>
 </head>
 <body>
@@ -23,48 +23,71 @@
 
         let score = 0;
         let gameOver = false;
-        let player = { x: canvas.width / 2, y: canvas.height - 50, size: 30, color: '#00ff00' };
-        let enemies = [];
+        let gravity = 0.6; // แรงโน้มถ่วง
+        
+        // ตัวละคร (สีน้ำเงิน)
+        let player = {
+            x: 50,
+            y: canvas.height - 100,
+            size: 40,
+            dy: 0, // ความเร็วแนวตั้ง
+            jumpForce: -12, // แรงกระโดด
+            grounded: false
+        };
 
-        // บังคับด้วยการลากนิ้ว (Touch)
-        canvas.addEventListener('touchmove', (e) => {
-            const touch = e.touches[0];
-            player.x = touch.clientX - player.size / 2;
-            player.y = touch.clientY - player.size / 2;
-            e.preventDefault();
-        }, { passive: false });
+        let obstacles = [];
 
-        function spawnEnemy() {
+        // จิ้มหน้าจอเพื่อกระโดด
+        window.addEventListener('touchstart', () => {
+            if (player.grounded && !gameOver) {
+                player.dy = player.jumpForce;
+                player.grounded = false;
+            }
+            if (gameOver) location.reload(); // ตายแล้วจิ้มเพื่อเริ่มใหม่
+        });
+
+        function spawnObstacle() {
             if (gameOver) return;
-            const size = Math.random() * 30 + 20;
-            enemies.push({
-                x: Math.random() * (canvas.width - size),
-                y: -size,
-                size: size,
-                speed: Math.random() * 3 + 2 + (score / 10),
-                color: '#ff4444'
+            obstacles.push({
+                x: canvas.width,
+                y: canvas.height - 50,
+                width: 30,
+                height: 50,
+                speed: 5 + (score / 5)
             });
-            setTimeout(spawnEnemy, 500 - Math.min(400, score * 2));
+            setTimeout(spawnObstacle, Math.random() * 1000 + 1000);
         }
 
         function update() {
             if (gameOver) return;
 
-            enemies.forEach((enemy, index) => {
-                enemy.y += enemy.speed;
-                
+            // ระบบฟิสิกส์ (แรงโน้มถ่วง)
+            player.dy += gravity;
+            player.y += player.dy;
+
+            // เช็คพื้นดิน
+            if (player.y + player.size > canvas.height) {
+                player.y = canvas.height - player.size;
+                player.dy = 0;
+                player.grounded = true;
+            }
+
+            // จัดการสิ่งกีดขวาง
+            obstacles.forEach((ob, index) => {
+                ob.x -= ob.speed;
+
                 // เช็คชน
-                if (player.x < enemy.x + enemy.size &&
-                    player.x + player.size > enemy.x &&
-                    player.y < enemy.y + enemy.size &&
-                    player.y + player.size > enemy.y) {
+                if (player.x < ob.x + ob.width &&
+                    player.x + player.size > ob.x &&
+                    player.y < ob.y + ob.height &&
+                    player.y + player.size > ob.y) {
                     gameOver = true;
-                    alert('มึงตาย! ได้แต้มไป: ' + score);
-                    location.reload();
+                    alert('มึงตกรอบ! แต้มสะสม: ' + score);
                 }
 
-                if (enemy.y > canvas.height) {
-                    enemies.splice(index, 1);
+                // ลบเมื่อพ้นจอ
+                if (ob.x + ob.width < 0) {
+                    obstacles.splice(index, 1);
                     score++;
                     scoreElement.innerText = score;
                 }
@@ -73,22 +96,22 @@
 
         function draw() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            
-            // วาดตัวเรา (สีเขียว)
-            ctx.fillStyle = player.color;
+
+            // วาดตัวละคร
+            ctx.fillStyle = '#007bff';
             ctx.fillRect(player.x, player.y, player.size, player.size);
 
-            // วาดศัตรู (สีแดง)
-            ctx.fillStyle = '#ff4444';
-            enemies.forEach(enemy => {
-                ctx.fillRect(enemy.x, enemy.y, enemy.size, enemy.size);
+            // วาดศัตรู (สีส้ม)
+            ctx.fillStyle = '#ff6600';
+            obstacles.forEach(ob => {
+                ctx.fillRect(ob.x, ob.y, ob.width, ob.height);
             });
 
             update();
             requestAnimationFrame(draw);
         }
 
-        spawnEnemy();
+        spawnObstacle();
         draw();
     </script>
 </body>
